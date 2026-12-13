@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b4fa8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>PharmaKhata</title>
+<script>
+/* ==== Firebase config: Firebase Console > Project settings > Your apps > Web app > Config ==== */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCe02MSp0oDMoeuY8pSkx8lsUffIvVaLKs",
+  authDomain: "pharmakhata-bf421.firebaseapp.com",
+  projectId: "pharmakhata-bf421",
+  storageBucket: "pharmakhata-bf421.firebasestorage.app",
+  messagingSenderId: "1093011790365",
+  appId: "1:1093011790365:web:ec5f1f3668127a2cfdc4f4"
+};
+</script>
+<meta name="claude:search" content="A Bangla pharmacy helper app with two parts: a credit ledger (baki khata) for customers and a medicine stock tracker that warns when stock runs low. Shop staff add customers, record dues and payments, send WhatsApp reminders, and adjust stock counts with plus and minus buttons. Clean blue and white mobile app look, like a simple shop management tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0d1626);--card:light-dark(#fff,#16223a);--ink:light-dark(#0f1b2d,#e8eef8);--mute:light-dark(#5b6b82,#9fb0c8);--pri:#0b4fa8;--red:#d6332f;--ok:#1d8a52;--line:light-dark(#e1e7f0,#26344f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hind Siliguri",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 40px}
+.hide{display:none!important}
+body.staff .owner-only{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gate{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:48px 16px}
+#gate .box{max-width:420px;margin:0 auto}
+#gate .logo{font-size:40px;line-height:1.05;color:var(--pri);margin:0;font-weight:700}
+#gate .sub{color:var(--mute);margin:4px 0 22px}
+#gate label{display:block;margin-top:10px}
+#gate button{width:100%;margin-top:16px}
+#gate .who{font-size:24px;font-weight:700;margin:0}
+#gErr{color:var(--red);min-height:24px;margin-top:8px}
+</style>
+<div id="gate"><div class="box">
+<div class="hd"><p class="logo">ফার্মাখাতা</p><button class="langBtn" style="width:auto;margin:0">English</button></div>
+<p class="sub">ফার্মেসির বাকি ও স্টকের হিসাব</p>
+<div id="gLoad">লোড হচ্ছে…</div>
+<div id="gCfg" class="hide"><p>অ্যাপ এখনো Firebase-এর সাথে যুক্ত হয়নি। index.html ফাইলে FIREBASE_CONFIG বসান।</p></div>
+<form id="gLogin" class="hide">
+<p class="who">লগইন</p>
+<label for="liEmail">ইমেইল</label><input id="liEmail" type="email" autocomplete="email" required>
+<label for="liPass">পাসওয়ার্ড</label><input id="liPass" type="password" autocomplete="current-password" required>
+<button class="p" type="submit">লগইন</button>
+<button class="ghost" type="button" id="toSignup">নতুন অ্যাকাউন্ট খুলুন</button>
+<button class="x" type="button" id="toReset" style="width:100%">পাসওয়ার্ড ভুলে গেছেন?</button>
+</form>
+<form id="gSignup" class="hide">
+<p class="who">নতুন অ্যাকাউন্ট</p>
+<label for="suName">আপনার নাম</label><input id="suName" autocomplete="name" required>
+<label for="suEmail">ইমেইল</label><input id="suEmail" type="email" autocomplete="email" required>
+<label for="suPass">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input id="suPass" type="password" autocomplete="new-password" required>
+<label for="suPass2">পাসওয়ার্ড আবার দিন</label><input id="suPass2" type="password" autocomplete="new-password" required>
+<button class="p" type="submit">অ্যাকাউন্ট খুলুন</button>
+<button class="ghost" type="button" id="toLogin1">আগে থেকে অ্যাকাউন্ট আছে? লগইন</button>
+</form>
+<form id="gReset" class="hide">
+<p class="who">পাসওয়ার্ড রিসেট</p>
+<p style="color:var(--mute);margin:4px 0">আপনার ইমেইলে পাসওয়ার্ড বদলানোর লিংক যাবে।</p>
+<label for="rsEmail">ইমেইল</label><input id="rsEmail" type="email" autocomplete="email" required>
+<button class="p" type="submit">রিসেট লিংক পাঠান</button>
+<button class="ghost" type="button" id="toLogin2">← লগইনে ফিরুন</button>
+</form>
+<div id="gShop" class="hide">
+<p class="who" id="gHello"></p>
+<p id="gRemoved" class="hide" style="color:var(--red)">আপনাকে আগের দোকান থেকে সরানো হয়েছে।</p>
+<form id="fJoin" class="card">
+<h2 style="margin-top:0">দোকানে যোগ দিন</h2>
+<p style="color:var(--mute);margin:0">সেলসম্যান হলে মালিকের দেওয়া জয়েন কোড দিন।</p>
+<label for="jCode">জয়েন কোড</label><input id="jCode" autocomplete="off" autocapitalize="characters" maxlength="6" style="text-transform:uppercase;letter-spacing:3px;font-size:20px">
+<button class="p" type="submit">যোগ দিন</button>
+</form>
+<form id="fCreate" class="card">
+<h2 style="margin-top:0">নতুন দোকান খুলুন</h2>
+<p style="color:var(--mute);margin:0">আপনি দোকানের মালিক হলে এখানে দোকান খুলুন।</p>
+<label for="gShopN">দোকানের নাম</label><input id="gShopN" placeholder="যেমন: রহিম ফার্মেসি">
+<label for="gPhone">দোকানের ফোন (ঐচ্ছিক)</label><input id="gPhone" inputmode="tel">
+<button class="p" type="submit">দোকান খুলুন</button>
+</form>
+<button class="x" type="button" id="gOut" style="width:100%">লগআউট</button>
+</div>
+<div id="gErr"></div>
+</div></div>
+<style>
+header{background:var(--pri);color:#fff;padding:20px 16px 0}
+header h1{margin:0;font-size:30px;line-height:1.1;flex:1}
+.hd{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+.langBtn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);flex:none;padding:0 14px}
+#gate .langBtn{background:transparent;color:var(--pri);border:1px solid var(--line)}
+#gate .hd .logo{flex:1}
+header p{margin:4px auto 14px;max-width:720px;opacity:.85;font-size:15px}
+nav{display:flex;gap:6px;max-width:720px;margin:0 auto}
+nav button{flex:1;background:transparent;color:#fff;border-radius:12px 12px 0 0;opacity:.8}
+nav button.on{background:var(--bg);color:var(--pri);opacity:1}
+</style>
+<header>
+<div class="hd"><h1 id="shopName">ফার্মাখাতা</h1><button class="langBtn">English</button></div>
+<p><span>ফার্মাখাতা</span> · <span id="sync"></span></p>
+<nav><button id="t-baki" class="on">বাকি খাতা</button><button id="t-stock">স্টক</button><button id="t-backup">সেটিংস</button></nav>
+</header>
+
+<style>
+.sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:18px 0}
+.big{background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.big b{display:block;font-size:30px;line-height:1.1}
+.big span{color:var(--mute);font-size:14px}
+.red b{color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 130px}
+.p{background:var(--pri);color:#fff}
+.r{background:var(--red);color:#fff}
+.g{background:var(--ok);color:#fff}
+.ghost{background:transparent;color:var(--pri);border:1px solid var(--line)}
+h2{font-size:20px;margin:22px 0 8px}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.item .nm{flex:1}
+.item .nm small{display:block;color:var(--mute);font-size:13px}
+.amt{font-weight:700;font-size:18px;white-space:nowrap}
+.amt.due{color:var(--red)}.amt.clear{color:var(--ok)}
+.empty{color:var(--mute);text-align:center;padding:24px 8px}
+.tx{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tx .nm{flex:1}.tx small{color:var(--mute);display:block;font-size:13px}
+.x{background:transparent;color:var(--mute);min-height:36px;padding:0 10px;font-size:14px}
+.x.sure{color:var(--red)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{min-width:44px;padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:20px}
+.qty b{min-width:40px;text-align:center;font-size:18px}
+.low{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.tag{background:var(--red);color:#fff;font-size:12px;border-radius:6px;padding:1px 6px;margin-left:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f1b2d;color:#fff;padding:10px 18px;border-radius:10px;z-index:9}
+a.wa{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:#25d366;color:#08331a;font-weight:600;text-decoration:none}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);font:13px/1.4 monospace}
+label{font-size:14px;color:var(--mute)}
+.ln{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--bg)}
+.ln .r1{display:flex;gap:6px}
+.ln .r2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.ln .r2 label{font-size:12px;display:block}
+.ln input,.ln select{padding:6px 8px}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
+.ln .x{padding:0 6px;min-height:44px;flex:none}
+.ln .r3{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:14px}
+.ln .r3 input{width:70px}
+.its{font-size:14px;color:var(--ink);opacity:.85}
+.day{font-weight:700;margin:16px 0 4px;color:var(--pri)}
+.bt{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+.bt th{text-align:left;background:var(--pri);color:#fff;padding:8px 6px;font-weight:600}
+.bt td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+.bt tr[data-id]{cursor:pointer}
+.bt tr.hit td{background:light-dark(#fff6d6,#3a3216)}
+.bt tr.sep td{background:var(--bg);color:var(--mute);font-size:13px;padding:6px}
+summary{cursor:pointer;color:var(--pri);font-weight:600;min-height:44px;display:flex;align-items:center}
+.bt td:first-child{color:var(--mute);width:2.2em}
+.bt .ra{text-align:right;white-space:nowrap}
+.bt small{display:block;color:var(--mute);font-size:12px}
+#allList .item{align-items:flex-start}
+#sumLine{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:15px}
+#sumLine div{display:flex;justify-content:space-between;gap:8px}
+#sumLine .fin{font-weight:700;font-size:17px;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+#sumLine .dc{color:var(--ok)}
+</style>
+<main class="wrap">
+<button id="upBar" class="hide" hidden style="width:100%;margin-top:14px;background:#e3eefc;color:#0b4fa8;border:1px solid #b5cdf0;text-align:left">☁ এই ডিভাইসের আগের হিসাব অনলাইনে তুলতে এখানে চাপুন</button>
+<button id="lowBar" class="hide" style="width:100%;margin-top:14px;background:#fde8e7;color:#a11d1a;border:1px solid #f3b4b1;text-align:left">⚠ <span id="lowTxt"></span></button>
+
+<section id="v-baki">
+<div class="sum"><div class="big red"><b id="totBaki">৳০</b><span>মোট বাকি</span></div><div class="big"><b id="nDue">০</b><span>জনের কাছে বাকি</span></div></div>
+
+<div id="custList-box">
+<input id="q" placeholder="নাম, ফোন বা ওষুধ দিয়ে খুঁজুন">
+<div class="row" style="margin-top:8px"><select id="sort" aria-label="সাজান"><option value="due">বেশি বাকি আগে</option><option value="new">সাম্প্রতিক বাকি আগে</option><option value="name">নাম অনুযায়ী</option></select><button class="ghost" id="allTx">📋 বাকি তালিকা</button></div>
+<div id="custList"></div>
+<div class="card">
+<h2 style="margin-top:0">নতুন কাস্টমার</h2>
+<div class="row"><input id="cName" placeholder="নাম"><input id="cPhone" placeholder="ফোন (01...)" inputmode="tel"></div>
+<div class="row" style="margin-top:8px"><button class="p" id="addCust">যোগ করুন</button></div>
+</div>
+</div>
+
+<div id="txAll" class="hide">
+<button class="ghost" id="backAll">← সব কাস্টমার</button>
+<h2>বাকি তালিকা</h2>
+<input id="aq" placeholder="নাম, ফোন বা ওষুধ দিয়ে খুঁজুন">
+<details id="fBox" style="margin-top:8px"><summary>ফিল্টার: তারিখ ও সাজানো</summary>
+<div class="row" style="margin-top:8px"><div><label for="fFrom">কোন তারিখ থেকে</label><input id="fFrom" type="date"></div><div><label for="fTo">কোন তারিখ পর্যন্ত</label><input id="fTo" type="date"></div></div>
+<div class="row" style="margin-top:8px"><select id="fOrd" aria-label="সাজান"><option value="old">পুরনো আগে</option><option value="new">নতুন আগে</option></select><select id="fType" aria-label="ধরন"><option value="b">শুধু বাকি</option><option value="j">শুধু জমা</option><option value="a">সব</option></select><button class="ghost" id="fClear">সব তারিখ</button></div>
+</details>
+<div id="allSum" style="margin:10px 0;color:var(--mute)"></div>
+<div id="allList"></div>
+</div>
+
+<div id="detail" class="hide">
+<button class="ghost" id="back">← সব কাস্টমার</button>
+<div class="card">
+<h2 id="dName" style="margin-top:0"></h2>
+<div id="dPhone" style="color:var(--mute)"></div>
+<div style="font-size:15px;margin-top:6px">বর্তমান বাকি</div>
+<div id="dBal" class="amt" style="font-size:32px"></div>
+<div class="row" style="margin-top:10px" id="waBox"></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">কী কী ওষুধ নিল</h2>
+<div id="lines"></div>
+<button class="ghost" id="addLine" style="width:100%;margin:2px 0 12px">+ আরেকটা ওষুধ</button>
+<datalist id="medList"></datalist>
+<div class="row"><div><label for="tDisc">সব ওষুধে ছাড় %</label><input id="tDisc" inputmode="decimal" placeholder="০"></div><div><label for="tAmt">মোট টাকা</label><input id="tAmt" placeholder="টাকা" inputmode="decimal"></div></div>
+<div id="sumLine" class="hide"></div>
+<label for="tNote">নোট</label><input id="tNote" placeholder="ঐচ্ছিক">
+<div class="row" style="margin-top:8px"><div><label for="tDate">তারিখ</label><input id="tDate" type="date"></div><div><label for="tTime">সময়</label><input id="tTime" type="time"></div></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:8px;min-height:44px"><input type="checkbox" id="fromStock" checked style="width:22px;min-height:22px"> বাকিতে দেওয়া ওষুধ স্টক থেকে কমিয়ে দাও</label>
+<div class="row" style="margin-top:8px"><button class="r" id="addBaki">+ বাকি দিলাম</button><button class="g" id="addJoma">✓ টাকা পেলাম</button></div>
+</div>
+<h2>লেনদেনের ইতিহাস</h2>
+<div class="card" id="txList"></div>
+<button class="x owner-only" id="delCust">এই কাস্টমার মুছুন</button>
+</div>
+</section>
+
+<section id="v-stock" class="hide">
+<div class="sum"><div class="big red"><b id="nLow">০</b><span>ওষুধ শেষ হয়ে যাচ্ছে</span></div><div class="big"><b id="nItem">০</b><span>মোট ওষুধ</span></div></div>
+<div class="row"><button class="p" id="copyOrder">অর্ডার লিস্ট কপি করুন</button><button class="ghost" id="onlyLow">শুধু কম স্টক</button></div>
+<input id="sq" placeholder="ওষুধ খুঁজুন" style="margin-top:10px">
+<div id="stockList"></div>
+<div class="card">
+<h2 style="margin-top:0">নতুন ওষুধ</h2>
+<input id="sName" placeholder="ওষুধের নাম (যেমন Napa 500)">
+<div class="row" style="margin-top:8px">
+<div><label for="sQty">এখন কয়টা পিস আছে</label><input id="sQty" inputmode="numeric" placeholder="০"></div>
+<div><label for="sMin">এর কম হলে সতর্ক করবে</label><input id="sMin" inputmode="numeric" placeholder="১০"></div>
+<div><label for="sPs">এক পাতায় কয়টা (ঐচ্ছিক)</label><input id="sPs" inputmode="numeric" placeholder="১০"></div>
+</div>
+<div class="row" style="margin-top:8px"><button class="p" id="addItem">যোগ করুন</button></div>
+</div>
+</section>
+
+<section id="v-backup" class="hide">
+<div class="card">
+<h2 style="margin-top:0">আমার অ্যাকাউন্ট</h2>
+<div id="meBox"></div>
+<button class="r" id="logout" style="width:100%;margin-top:10px">লগআউট</button>
+</div>
+<div class="card owner-only">
+<h2 style="margin-top:0">সেলসম্যান</h2>
+<p style="margin:0 0 8px">নতুন সেলসম্যান যোগ করতে জয়েন কোড বানিয়ে তাকে দিন। সে নিজের ইমেইল দিয়ে অ্যাকাউন্ট খুলে "দোকানে যোগ দিন"-এ কোডটা দেবে। একটা কোড একজনই ব্যবহার করতে পারবে, ৭ দিন চলবে।</p>
+<button class="p" id="mkCode" style="width:100%">+ নতুন জয়েন কোড বানান</button>
+<div id="codeBox" class="hide" style="text-align:center;margin:12px 0"><div id="codeTxt" style="font-size:34px;font-weight:700;letter-spacing:6px;color:var(--pri)"></div><button class="ghost" id="copyCode">কোড কপি করুন</button></div>
+<h2>দোকানের সদস্য</h2>
+<div id="memList"></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">দোকানের তথ্য</h2>
+<label for="eShop">দোকানের নাম</label><input id="eShop">
+<label for="eOwner">মালিকের নাম</label><input id="eOwner">
+<label for="ePhone">দোকানের ফোন</label><input id="ePhone" inputmode="tel">
+<div class="row owner-only" style="margin-top:8px"><button class="p" id="saveInfo">সেভ করুন</button></div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">ব্যাকআপ</h2>
+<p>হিসাব অনলাইনে সেভ হয়, সবার ফোন ও ল্যাপটপে একই দেখাবে। চাইলে মাঝে মাঝে কপি করে নিজের কাছে রাখুন।</p>
+<button class="p" id="copyBk">ব্যাকআপ কপি করুন</button>
+<textarea id="bkIn" style="margin-top:8px"></textarea>
+<div class="owner-only"><p style="color:var(--mute);font-size:14px">পুরনো অ্যাপের ব্যাকআপ উপরের বক্সে পেস্ট করে নিচের বোতাম চাপুন। শুধু নতুন কাস্টমার ও ওষুধ যোগ হবে, কিছু মুছবে না।</p>
+<button class="ghost" id="impBk" style="width:100%">ব্যাকআপ থেকে যোগ করুন</button></div>
+</div>
+</section>
+</main>
+
+<script>
+{
+let LANG='bn';try{LANG=localStorage.getItem('pk-lang')||'bn'}catch(e){}
+const EN={"লগইন": "Log in", "ইমেইল": "Email", "পাসওয়ার্ড": "Password", "নতুন অ্যাকাউন্ট খুলুন": "Create new account", "পাসওয়ার্ড ভুলে গেছেন?": "Forgot password?", "নতুন অ্যাকাউন্ট": "New account", "আপনার নাম": "Your name", "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)": "Password (min 6 characters)", "পাসওয়ার্ড আবার দিন": "Confirm password", "অ্যাকাউন্ট খুলুন": "Create account", "আগে থেকে অ্যাকাউন্ট আছে? লগইন": "Already have an account? Log in", "পাসওয়ার্ড রিসেট": "Reset password", "আপনার ইমেইলে পাসওয়ার্ড বদলানোর লিংক যাবে।": "A link to change your password will be sent to your email.", "রিসেট লিংক পাঠান": "Send reset link", "← লগইনে ফিরুন": "← Back to login", "আপনাকে আগের দোকান থেকে সরানো হয়েছে।": "You were removed from your previous shop.", "দোকানে যোগ দিন": "Join a shop", "সেলসম্যান হলে মালিকের দেওয়া জয়েন কোড দিন।": "If you are a salesman, enter the join code from the owner.", "জয়েন কোড": "Join code", "যোগ দিন": "Join", "নতুন দোকান খুলুন": "Open a new shop", "আপনি দোকানের মালিক হলে এখানে দোকান খুলুন।": "If you own the shop, open it here.", "দোকান খুলুন": "Open shop", "লগআউট": "Log out", "অ্যাপ এখনো Firebase-এর সাথে যুক্ত হয়নি। index.html ফাইলে FIREBASE_CONFIG বসান।": "The app is not connected to Firebase yet. Put FIREBASE_CONFIG in index.html.", "আমার অ্যাকাউন্ট": "My account", "সেলসম্যান": "Salesman", "মালিক": "Owner", "+ নতুন জয়েন কোড বানান": "+ Create new join code", "কোড কপি করুন": "Copy code", "দোকানের সদস্য": "Shop members", "নতুন সেলসম্যান যোগ করতে জয়েন কোড বানিয়ে তাকে দিন। সে নিজের ইমেইল দিয়ে অ্যাকাউন্ট খুলে \"দোকানে যোগ দিন\"-এ কোডটা দেবে। একটা কোড একজনই ব্যবহার করতে পারবে, ৭ দিন চলবে।": "To add a salesman, create a join code and give it to them. They create an account with their own email and enter the code under \"Join a shop\". Each code works for one person for 7 days.", "হিসাব অনলাইনে সেভ হয়, সবার ফোন ও ল্যাপটপে একই দেখাবে। চাইলে মাঝে মাঝে কপি করে নিজের কাছে রাখুন।": "Records are saved online and look the same on everyone's phone and laptop. You can also copy a backup now and then.", "পুরনো অ্যাপের ব্যাকআপ উপরের বক্সে পেস্ট করে নিচের বোতাম চাপুন। শুধু নতুন কাস্টমার ও ওষুধ যোগ হবে, কিছু মুছবে না।": "Paste a backup from the old app in the box above and tap the button. Only new customers and medicines are added; nothing is deleted.", "ব্যাকআপ থেকে যোগ করুন": "Add from backup", "ইমেইল বা পাসওয়ার্ড ভুল": "Wrong email or password", "ইমেইল ঠিক নেই": "Invalid email", "এই ইমেইলে আগেই অ্যাকাউন্ট আছে, লগইন করুন": "An account already exists for this email, please log in", "পাসওয়ার্ড কমপক্ষে ৬ অক্ষর দিন": "Use at least 6 characters for the password", "ইন্টারনেট নেই, নেট চেক করুন": "No internet, check your connection", "অনেকবার চেষ্টা হয়েছে, একটু পরে আবার চেষ্টা করুন": "Too many attempts, try again later", "কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন": "Something went wrong, try again", "আপনার নাম লিখুন": "Enter your name", "দুইটা পাসওয়ার্ড মিলছে না": "Passwords do not match", "ইমেইলে লিংক পাঠানো হয়েছে, ইনবক্স ও স্প্যাম দেখুন": "Link sent. Check inbox and spam", "দোকান খোলা হয়েছে": "Shop opened", "দোকান খোলা যায়নি, নেট চেক করে আবার চেষ্টা করুন": "Could not open shop, check internet and retry", "৬ অক্ষরের জয়েন কোড দিন": "Enter the 6-character join code", "কোডটা ঠিক নেই বা মেয়াদ শেষ। মালিকের কাছ থেকে নতুন কোড নিন": "Code is wrong or expired. Ask the owner for a new one", "দোকানে যোগ দেওয়া হয়েছে": "Joined the shop", "কোড বানানো যায়নি, নেট চেক করুন": "Could not create code, check internet", "কপি হয়েছে": "Copied", "সরান": "Remove", "সরানো হয়েছে": "Removed", "সরানো যায়নি": "Could not remove", "নিশ্চিত?": "Sure?", "লেখাটা সঠিক ব্যাকআপ না": "This is not a valid backup", "সেভ হয়নি": "Not saved", "লোড হয়নি। ইন্টারনেট চালু করে আবার খুলুন": "Could not load. Turn on internet and reopen", "⏳ সেভ হচ্ছে…": "⏳ Saving…", "⚠ অফলাইন, নেট এলে সিঙ্ক হবে": "⚠ Offline, will sync when online","ফিল্টার: তারিখ ও সাজানো":"Filters: dates & order","বাকি সবাই":"Everyone else","তারিখ":"Date","সময়":"Time","📋 বাকি তালিকা":"📋 Dues list","বাকি তালিকা":"Dues list","পুরনো আগে":"Oldest first","নতুন আগে":"Newest first","নাম, ফোন বা ওষুধ দিয়ে খুঁজুন":"Search by name, phone or medicine","সাজান":"Sort","বেশি বাকি আগে":"Highest due first","সাম্প্রতিক বাকি আগে":"Most recent first","নাম অনুযায়ী":"By name","📅 তারিখ অনুযায়ী সব বাকি":"📅 All dues by date","তারিখ অনুযায়ী সব লেনদেন":"All transactions by date","কোন তারিখ থেকে":"From date","কোন তারিখ পর্যন্ত":"To date","ধরন":"Type","শুধু বাকি":"Credit only","শুধু জমা":"Payments only","সব":"All","সব তারিখ":"All dates","শেষ বাকি":"Last credit","নিট":"Net","এই সময়ে কোনো লেনদেন নেই":"No transactions in this period","দাম ৳":"Price ৳","—":"—","ভগ্নাংশ পিস!":"fractional pcs!","এক পাতায় কয়টা পিস?":"Pcs per strip?","এক পাতায় কয়টা পিস লিখুন":"enter pcs per strip","ওষুধের নাম":"Medicine name","একক":"Unit","পিস":"pcs","পাতা":"strip","১ পাতা =":"1 strip =","মোট":"Total","এক পাতায় কয়টা (ঐচ্ছিক)":"Pcs per strip (optional)","এখন কয়টা পিস আছে":"Pieces in stock","সব ওষুধে ছাড় %":"Discount % on all","ছাড়%":"Disc%","ছাড় %":"Discount %","দাম":"Price","ছাড়":"Discount","বর্তমান PIN":"Current PIN","নতুন PIN (৪-৬ সংখ্যা)":"New PIN (4–6 digits)","নতুন PIN আবার দিন":"Confirm new PIN","বর্তমান PIN ভুল":"Current PIN is wrong","ফার্মাখাতা": "PharmaKhata", "ফার্মেসির বাকি ও স্টকের হিসাব": "Pharmacy dues & stock tracker", "লোড হচ্ছে…": "Loading…", "শুরু করতে দোকানের তথ্য দিন": "Enter your shop details to start", "দোকানের নাম": "Shop name", "মালিকের নাম": "Owner name", "দোকানের ফোন (ঐচ্ছিক)": "Shop phone (optional)", "৪-৬ সংখ্যার PIN দিন (অ্যাপ খুলতে লাগবে)": "Set a 4–6 digit PIN (needed to open the app)", "PIN আবার দিন": "Confirm PIN", "শুরু করুন": "Start", "PIN দিন": "Enter PIN", "খুলুন": "Unlock", "বাকি খাতা": "Dues", "স্টক": "Stock", "সেটিংস": "Settings", "☁ এই ডিভাইসের আগের হিসাব অনলাইনে তুলতে এখানে চাপুন": "☁ Tap here to upload this device's earlier records online", "মোট বাকি": "Total due", "জনের কাছে বাকি": "customers owe", "নতুন কাস্টমার": "New customer", "যোগ করুন": "Add", "← সব কাস্টমার": "← All customers", "বর্তমান বাকি": "Current due", "কী কী ওষুধ নিল": "Medicines taken", "ওষুধের নাম": "Medicine", "কয়টা": "Qty", "দাম/পিস": "Price/pc", "+ আরেকটা ওষুধ": "+ Add medicine", "মোট টাকা": "Total amount", "নোট": "Note", "বাকিতে দেওয়া ওষুধ স্টক থেকে কমিয়ে দাও": "Reduce these medicines from stock", "+ বাকি দিলাম": "+ Gave on credit", "✓ টাকা পেলাম": "✓ Received payment", "লেনদেনের ইতিহাস": "Transaction history", "এই কাস্টমার মুছুন": "Delete this customer", "ওষুধ শেষ হয়ে যাচ্ছে": "running low", "মোট ওষুধ": "Total medicines", "অর্ডার লিস্ট কপি করুন": "Copy order list", "শুধু কম স্টক": "Low stock only", "নতুন ওষুধ": "New medicine", "এখন কয়টা আছে": "Quantity in stock", "এর কম হলে সতর্ক করবে": "Alert at or below", "দোকানের তথ্য": "Shop details", "দোকানের ফোন": "Shop phone", "সেভ করুন": "Save", "PIN বদলান": "Change PIN", "বদলান": "Change", "ব্যাকআপ": "Backup", "হিসাব অনলাইনে সেভ হয়, ফোন ও ল্যাপটপে একই দেখাবে। চাইলে মাঝে মাঝে কপি করে নিজের কাছে রাখুন।": "Records are saved online and look the same on phone and laptop. You can also copy a backup now and then.", "ব্যাকআপ কপি করুন": "Copy backup", "🔒 অ্যাপ লক করুন": "🔒 Lock app", "ভাষা": "Language", "যেমন: রহিম ফার্মেসি": "e.g. Rahim Pharmacy", "নাম বা ফোন দিয়ে খুঁজুন": "Search by name or phone", "নাম": "Name", "ফোন (01...)": "Phone (01...)", "টাকা": "Amount", "ঐচ্ছিক": "Optional", "ওষুধ খুঁজুন": "Search medicine", "ওষুধের নাম (যেমন Napa 500)": "Medicine name (e.g. Napa 500)", "০": "0", "১০": "10", "১": "1", "নতুন PIN": "New PIN", "যেমন Napa": "e.g. Napa", "বাদ দিন": "Remove", "PIN বদলানো হয়েছে": "PIN changed", "PIN ভুল হয়েছে": "Wrong PIN", "PIN ৪ থেকে ৬ সংখ্যার হতে হবে": "PIN must be 4–6 digits", "PIN ৪-৬ সংখ্যার দিন": "Enter a 4–6 digit PIN", "WhatsApp-এ মনে করিয়ে দিন": "Remind on WhatsApp", "অনলাইনে তোলা হচ্ছে": "Uploading online", "অর্ডার লিস্ট": "Order list", "আছে": "have", "আবার চাপুন": "Tap again", "এখনো কোনো ওষুধ যোগ করা হয়নি": "No medicines added yet", "এখনো কোনো কাস্টমার নেই। নিচে যোগ করুন।": "No customers yet. Add one below.", "এখনো কোনো লেনদেন নেই": "No transactions yet", "ওষুধের নাম লিখুন": "Enter medicine name", "কপি হয়নি, নিচের বক্স থেকে কপি করুন": "Copy failed, copy from the box below", "কপি হয়েছে, WhatsApp-এ পেস্ট করুন": "Copied, paste it in WhatsApp", "কম": "Low", "কমান": "Decrease", "কাউকে পাওয়া যায়নি": "No one found", "কিছু পাওয়া যায়নি": "Nothing found", "কোনো ওষুধ কম নেই": "No medicine is low", "কোনো বাকি নেই": "No dues", "জমা লেখা হলো": "Payment recorded", "জমা": "Payment", "দুইটা PIN মিলছে না": "PINs do not match", "দোকান ও মালিকের নাম লিখুন": "Enter shop and owner name", "দোকানের নাম লিখুন": "Enter shop name", "নাম লিখুন": "Enter a name", "নিচের বক্স থেকে সব সিলেক্ট করে কপি করুন": "Select all in the box below and copy", "নিশ্চিত? আবার চাপুন": "Sure? Tap again", "পরিশোধ": "Paid", "ফোন নম্বর নেই": "No phone number", "ফোন নেই": "No phone", "বাকি লেখা হলো": "Credit recorded", "বাকি": "Credit", "বাড়ান": "Increase", "ব্যাকআপ কপি হয়েছে": "Backup copied", "মালিক": "Owner", "মুছুন": "Delete", "মুছে ফেলা হয়েছে": "Deleted", "মোট টাকা লিখুন": "Enter total amount", "যোগ হয়েছে": "Added", "সতর্ক সীমা": "Alert at", "সব দেখুন": "Show all", "সেভ হয়নি! ব্যাকআপ নিন": "Not saved! Take a backup", "সেভ হয়েছে": "Saved", "স্বাগতম": "Welcome", "✓ অনলাইনে সেভ হয়েছে": "✓ Saved online", "⚠ অনলাইনে সেভ হয়নি, নেট চেক করুন": "⚠ Not saved online, check internet", "⚠ অনলাইনে মোছা হয়নি": "⚠ Delete failed online", "শুধু এই ডিভাইসে সেভ হচ্ছে": "Saving on this device only", "⚠ সেটিংস অনলাইনে সেভ হয়নি": "⚠ Settings not saved online", "শুধু এই ডিভাইসে সেভ হচ্ছে (অনলাইন পাওয়া যায়নি)": "Saving on this device only (online unavailable)", "অনলাইনের সাথে যুক্ত হচ্ছে…": "Connecting online…", "⚠ অনলাইন ধীর, নেট চেক করুন": "⚠ Online is slow, check internet", "✓ অনলাইনে সিঙ্ক চালু": "✓ Online sync on", "⚠ অনলাইন ডেটা পড়া যায়নি": "⚠ Could not read online data"};
+const L=s=>LANG==='en'&&EN[s]||s;
+function trEl(root){
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('script,style,#custList,#txList,#stockList,#lowTxt,#shopName,#lShop,#lOwner,#dName,#dPhone,#dBal,#gErr,#sumLine,#meBox,#memList,#gHello,#codeTxt,textarea')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ let n;while(n=w.nextNode()){const k=n.__k??(n.__k=n.nodeValue.trim());if(k&&EN[k])n.nodeValue=n.nodeValue.replace(n.nodeValue.trim(),L(k))}
+ root.querySelectorAll('[placeholder],[aria-label]').forEach(e=>{for(const a of ['placeholder','aria-label']){if(!e.hasAttribute(a))continue;const d='k'+a.replace('-','');if(e.dataset[d]===undefined)e.dataset[d]=e.getAttribute(a);const k=e.dataset[d];if(EN[k])e.setAttribute(a,L(k))}});
+}
+let D={c:[],s:[]};
+let cur=null,lowOnly=false,S={shop:'',owner:'',phone:''},ME=null,SID=null,FB=null,fs=null,unsub=[];
+const $=id=>document.getElementById(id);
+const bn=n=>LANG==='en'?String(n):String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const tk=n=>'৳'+bn((+n||0).toLocaleString('en-IN',{maximumFractionDigits:2}));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const d=new Date();return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()};
+const save=()=>{};
+const T={};
+let SY=['',0];const setSync=(m,bad)=>{SY=[m,bad];const e=$('sync');e.textContent=L(m);e.style.color=bad?'#ffd0ce':''};
+const dref=p=>FB.doc(fs,'shops/'+SID+'/'+p);
+const put=(p,o)=>{if(!fs)return;clearTimeout(T[p]);const v=JSON.parse(JSON.stringify(o));T[p]=setTimeout(()=>{FB.setDoc(dref(p),v).catch(err=>{console.warn(err);setSync('⚠ অনলাইনে সেভ হয়নি, নেট চেক করুন',1)})},400)};
+const rm=p=>{if(!fs)return;clearTimeout(T[p]);FB.deleteDoc(dref(p)).catch(()=>setSync('⚠ অনলাইনে মোছা হয়নি',1))};
+const putC=c=>put('customers/'+c.id,c),putS=s=>put('stock/'+s.id,s);
+const bal=c=>c.tx.reduce((a,t)=>a+(t.t==='b'?t.a:-t.a),0);
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function twoTap(btn,fn,label){if(btn.dataset.s){fn()}else{btn.dataset.s=1;btn.classList.add('sure');const o=btn.textContent;btn.textContent=label||L('নিশ্চিত? আবার চাপুন');setTimeout(()=>{if(btn.isConnected){delete btn.dataset.s;btn.classList.remove('sure');btn.textContent=o}},3000)}}
+
+function tab(n){['baki','stock','backup'].forEach(x=>{$('v-'+x).classList.toggle('hide',x!==n);$('t-'+x).classList.toggle('on',x===n)})}
+$('t-baki').onclick=()=>tab('baki');$('t-stock').onclick=()=>tab('stock');$('t-backup').onclick=()=>tab('backup');
+
+const txTs=t=>t.ts||parseInt(String(t.id).slice(0,-4),36)||0;
+const lastB=c=>c.tx.reduce((m,t)=>t.t==='b'?Math.max(m,txTs(t)):m,0);
+const dKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtT=ts=>{const d=new Date(ts),H=d.getHours();return bn((H%12||12)+':'+String(d.getMinutes()).padStart(2,'0'))+' '+(H<12?'AM':'PM')};
+const setNow=()=>{const d=new Date();$('tDate').value=dKey(d.getTime());$('tTime').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fmtD=ts=>{const d=new Date(ts);return bn(d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear())};
+const hasMed=(c,q)=>c.tx.some(t=>(t.it||[]).some(x=>x.n.toLowerCase().includes(q))||(t.no||'').toLowerCase().includes(q));
+function renderBaki(){
+ let tot=0,n=0;D.c.forEach(c=>{const b=bal(c);if(b>0){tot+=b;n++}});
+ $('totBaki').textContent=tk(tot);$('nDue').textContent=bn(n);
+ const q=$('q').value.trim().toLowerCase();
+ const so=$('sort').value;
+ const LS=D.c.filter(c=>!q||c.n.toLowerCase().includes(q)||(c.p||'').includes(q)||hasMed(c,q)).sort(so==='new'?(a,b)=>lastB(b)-lastB(a):so==='name'?(a,b)=>a.n.localeCompare(b.n):(a,b)=>bal(b)-bal(a));
+ $('custList').innerHTML=LS.length?LS.map(c=>{const b=bal(c),lb=lastB(c);return `<div class="item" data-id="${c.id}" role="button" tabindex="0"><div class="nm">${esc(c.n)}<small>${esc(c.p||L('ফোন নেই'))}${lb?' · '+L('শেষ বাকি')+': '+fmtD(lb):''}</small></div><div class="amt ${b>0?'due':'clear'}">${b>0?tk(b):L('পরিশোধ')}</div></div>`}).join(''):`<div class="empty">${D.c.length?L('কাউকে পাওয়া যায়নি'):L('এখনো কোনো কাস্টমার নেই। নিচে যোগ করুন।')}</div>`;
+}
+$('custList').onclick=e=>{const it=e.target.closest('.item');if(it)openC(it.dataset.id)};
+$('custList').onkeydown=e=>{if(e.key==='Enter'){const it=e.target.closest('.item');if(it)openC(it.dataset.id)}};
+$('q').oninput=renderBaki;$('sort').onchange=renderBaki;
+function renderAll(){
+ const f=$('fFrom').value,to=$('fTo').value,ty=$('fType').value,ord=$('fOrd').value;
+ const rows=[];D.c.forEach(c=>c.tx.forEach(t=>{if(ty!=='a'&&t.t!==ty)return;const ts=txTs(t),k=dKey(ts);if(f&&k<f)return;if(to&&k>to)return;rows.push({c,t,ts,k})}));
+ rows.sort((a,b)=>a.ts-b.ts);rows.forEach((r,i)=>r.i=i+1);if(ord==='new')rows.reverse();
+ const q=$('aq').value.trim().toLowerCase();let nHit=0;
+ if(q){const m=r=>r.c.n.toLowerCase().includes(q)||(r.c.p||'').includes(q)||(r.t.no||'').toLowerCase().includes(q)||(r.t.it||[]).some(x=>x.n.toLowerCase().includes(q));
+  const a=rows.filter(m),b=rows.filter(r=>!m(r));a.forEach(r=>r.hit=1);nHit=a.length;rows.length=0;rows.push(...a,...b)}
+ const tot=rows.reduce((s,r)=>s+(r.t.t==='b'?r.t.a:-r.t.a),0);
+ $('allSum').textContent=q&&!nHit?L('কিছু পাওয়া যায়নি'):rows.length?(q?(LANG==='en'?nHit+' found · ':bn(nHit)+'টি পাওয়া গেছে · '):'')+(LANG==='en'?rows.length+' entries · ':bn(rows.length)+'টি লেনদেন · ')+(ty==='a'?L('নিট')+' ':L('মোট')+' ')+tk(Math.abs(tot)):'';
+ $('allList').innerHTML=rows.length?`<table class="bt"><thead><tr><th>#</th><th>${L('তারিখ')}</th><th>${L('নাম')}</th><th class="ra">${L('টাকা')}</th></tr></thead><tbody>`+rows.map((r,i)=>(q&&i===nHit&&nHit<rows.length?`<tr class="sep"><td colspan="4">${L('বাকি সবাই')}</td></tr>`:'')+`<tr data-id="${r.c.id}"${r.hit?' class="hit"':''}><td>${bn(r.i)}</td><td>${fmtD(r.ts)}<small>${fmtT(r.ts)}</small></td><td><b>${esc(r.c.n)}</b><small>${esc(r.c.p||'')}</small>${r.t.it?'<small>'+itTxt(r.t.it)+'</small>':''}${r.t.no?'<small>'+esc(r.t.no)+'</small>':''}</td><td class="ra amt ${r.t.t==='b'?'due':'clear'}">${r.t.t==='b'?'+':'−'}${tk(r.t.a)}</td></tr>`).join('')+'</tbody></table>':`<div class="empty">${L('এই সময়ে কোনো লেনদেন নেই')}</div>`;
+}
+
+$('allTx').onclick=()=>{$('custList-box').classList.add('hide');$('txAll').classList.remove('hide');renderAll();window.scrollTo(0,0)};
+$('backAll').onclick=()=>{$('txAll').classList.add('hide');$('custList-box').classList.remove('hide');renderBaki()};
+['fFrom','fTo','fType','fOrd'].forEach(x=>$(x).onchange=renderAll);$('aq').oninput=renderAll;
+$('fClear').onclick=()=>{$('fFrom').value=$('fTo').value='';renderAll()};
+$('allList').onclick=e=>{const it=e.target.closest('[data-id]');if(it)openC(it.dataset.id)};
+$('addCust').onclick=()=>{const n=$('cName').value.trim();if(!n)return toast(L('নাম লিখুন'));const nc={id:uid(),n,p:$('cPhone').value.trim(),tx:[]};D.c.push(nc);putC(nc);$('cName').value=$('cPhone').value='';renderBaki();toast(L('যোগ হয়েছে'))};
+
+function openC(id){cur=D.c.find(c=>c.id===id);if(!cur)return;setNow();$('custList-box').classList.add('hide');$('txAll').classList.add('hide');$('detail').classList.remove('hide');renderD();window.scrollTo(0,0)}
+function closeC(){cur=null;$('detail').classList.add('hide');$('custList-box').classList.remove('hide');renderBaki()}
+$('back').onclick=closeC;
+function renderD(){
+ const b=bal(cur);$('dName').textContent=cur.n;$('dPhone').textContent=cur.p||L('ফোন নম্বর নেই');
+ $('dBal').textContent=b>0?tk(b):L('কোনো বাকি নেই');$('dBal').className='amt '+(b>0?'due':'clear');
+ let w='';const ph=(cur.p||'').replace(/\D/g,'');
+ if(ph&&b>0){const num=ph.startsWith('0')?'88'+ph:ph;const msg=LANG==='en'?`Assalamu alaikum ${cur.n}, your due at ${S.shop||'our shop'} is ${tk(b)}. Kindly pay at your convenience. Thank you.`:`আসসালামু আলাইকুম ${cur.n}, ${S.shop||'আমাদের দোকানে'} আপনার বাকি ${tk(b)}। সুবিধামতো পরিশোধ করার অনুরোধ রইল। ধন্যবাদ।`;w=`<a class="wa" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${L('WhatsApp-এ মনে করিয়ে দিন')}</a>`}
+ $('waBox').innerHTML=w;
+ $('txList').innerHTML=cur.tx.length?cur.tx.slice().sort((a,b)=>txTs(b)-txTs(a)).map(t=>`<div class="tx"><div class="nm">${t.t==='b'?L('বাকি'):L('জমা')} ${t.no?'· '+esc(t.no):''}${t.it?'<div class="its">'+itTxt(t.it)+'</div>':''}${dTxt(t)}<small>${fmtD(txTs(t))} · ${fmtT(txTs(t))}</small></div><div class="amt ${t.t==='b'?'due':'clear'}">${t.t==='b'?'+':'−'}${tk(t.a)}</div><button class="x owner-only" data-tx="${t.id}">${L('মুছুন')}</button></div>`).join(''):'<div class="empty">'+L('এখনো কোনো লেনদেন নেই')+'</div>';
+}
+$('txList').onclick=e=>{const btn=e.target.closest('[data-tx]');if(!btn)return;twoTap(btn,()=>{cur.tx=cur.tx.filter(t=>t.id!==btn.dataset.tx);putC(cur);renderD()},L('আবার চাপুন'))};
+const fl=v=>parseFloat(String(v||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)))||0;
+function addLine(){const d=document.createElement('div');d.className='ln';d.innerHTML='<div class="r1"><input class="mn" list="medList" placeholder="ওষুধের নাম"><button class="x" aria-label="বাদ দিন">✕</button></div><div class="r2"><label>পাতা<input class="ms" inputmode="decimal" placeholder="—"></label><label>পিস<input class="mq" inputmode="numeric" placeholder="—"></label><label>দাম ৳<input class="mp" inputmode="decimal" placeholder="৳"></label><label>ছাড়%<input class="md" inputmode="decimal" placeholder="%"></label></div>';d.querySelector('.md').value=$('tDisc').value;$('lines').appendChild(d);trEl(d);return d}
+function resetLines(){$('lines').innerHTML='';addLine()}
+function getLines(){return[...$('lines').children].map(r=>{const g=c=>r.querySelector(c);const o={v:2,n:g('.mn').value.trim(),r:fl(g('.mp').value),d:Math.min(100,Math.max(0,fl(g('.md').value)))};const s=fl(g('.ms').value),p=fl(g('.mq').value);if(s>0)o.s=s;if(p>0)o.p=p;return o}).filter(x=>x.n)}
+function lineUI(){}
+const r2=n=>Math.round(n*100)/100;
+function calc(){const ls=getLines();const s=r2(ls.reduce((a,x)=>a+x.r,0));const dv=r2(ls.reduce((a,x)=>a+x.r*x.d/100,0)),f=r2(s-dv);const ds=[...new Set(ls.filter(x=>x.r).map(x=>x.d))];const d=ds.length===1?ds[0]:0;
+ const box=$('sumLine');if(s>0){$('tAmt').value=f;
+  box.innerHTML=`<div><span>${L('দাম')}</span><span>${tk(s)}</span></div>`+(dv>0?`<div class="dc"><span>${L('ছাড়')}${d?' '+bn(d)+'%':''}</span><span>−${tk(dv)}</span></div>`:'')+`<div class="fin"><span>${L('মোট বাকি')}</span><span>${tk(f)}</span></div>`;box.classList.remove('hide')}
+ else box.classList.add('hide')}
+$('tDisc').oninput=()=>{const v=$('tDisc').value;$('lines').querySelectorAll('.md').forEach(i=>i.value=v);calc()};
+$('lines').oninput=e=>{const r=e.target.closest('.ln');if(!r)return;
+ lineUI(r);calc()};
+$('lines').onchange=e=>{const r=e.target.closest('.ln');if(r){lineUI(r);calc()}};
+$('lines').onclick=e=>{if(e.target.closest('.x')){e.target.closest('.ln').remove();if(!$('lines').children.length)addLine();calc()}};
+$('addLine').onclick=()=>addLine().querySelector('.mn').focus();
+resetLines();
+const itTxt=it=>(it||[]).map(x=>{if(x.v===2){const u=[x.s?bn(x.s)+' '+L('পাতা'):'',x.p?bn(x.p)+' '+L('পিস'):''].filter(Boolean).join(' + ');return esc(x.n)+(u?' × '+u:'')+(x.r?' · '+tk(x.r):'')+(x.d?' −'+bn(x.d)+'%':'')}
+ return esc(x.n)+' × '+(x.s?bn(x.s)+' '+L('পাতা')+' ('+bn(x.q)+' '+L('পিস')+')':bn(x.q)+' '+L('পিস'))+(x.r?' @ '+tk(x.r):'')+(x.d?' −'+bn(x.d)+'%':'')}).join(', ');
+const dTxt=t=>t.sub?'<div class="its">'+L('দাম')+' '+tk(t.sub)+(t.dv?' · '+L('ছাড়')+' −'+tk(t.dv):t.dp?' · '+L('ছাড়')+' '+bn(t.dp)+'% (−'+tk(r2(t.sub*t.dp/100))+')':'')+'</div>':'';
+function addTx(t){
+ const it=t==='b'?getLines():[];
+ const a=fl($('tAmt').value);if(!(a>0))return toast(L('মোট টাকা লিখুন'));
+ let ts=Date.now();const dv_=$('tDate').value;if(dv_){const [Y,M,Dd]=dv_.split('-').map(Number),[hh,mi]=($('tTime').value||'00:00').split(':').map(Number);const x=new Date(Y,M-1,Dd,hh||0,mi||0).getTime();if(x)ts=x}
+ const td=new Date(ts);const tx={id:uid(),ts,t,a,no:$('tNote').value.trim(),d:td.getDate()+'/'+(td.getMonth()+1)+'/'+td.getFullYear()};if(it.length)tx.it=it;
+ const sub=r2(it.reduce((s,x)=>s+x.r,0)),dv=r2(it.reduce((s,x)=>s+x.r*x.d/100,0));it.forEach(x=>{if(!x.d)delete x.d});if(sub>0){tx.sub=sub;if(dv>0)tx.dv=dv}
+ cur.tx.push(tx);putC(cur);
+ if(it.length&&$('fromStock').checked){let m=0;it.forEach(x=>{const s=D.s.find(y=>y.n.trim().toLowerCase()===x.n.toLowerCase());const pc=(x.p||0)+(x.s&&s&&s.ps?x.s*s.ps:0);if(s&&pc>0){s.q=Math.max(0,r2(s.q-pc));putS(s);m++}});if(m)renderStock()}
+ $('tAmt').value=$('tNote').value=$('tDisc').value='';$('sumLine').classList.add('hide');if(t==='b')resetLines();setNow();renderD();toast(t==='b'?L('বাকি লেখা হলো'):L('জমা লেখা হলো'))}
+$('addBaki').onclick=()=>addTx('b');$('addJoma').onclick=()=>addTx('j');
+$('delCust').onclick=e=>twoTap(e.currentTarget,()=>{D.c=D.c.filter(c=>c!==cur);rm('customers/'+cur.id);closeC();toast(L('মুছে ফেলা হয়েছে'))});
+
+const isLow=s=>s.q<=s.m;
+const pataTxt=s=>{const p=Math.floor(s.q/s.ps),r=s.q%s.ps;return bn(p)+' '+L('পাতা')+(r?' '+bn(r)+' '+L('পিস'):'')};
+function renderStock(){
+ $('medList').innerHTML=D.s.map(s=>`<option value="${esc(s.n)}">`).join('');
+ const lows=D.s.filter(isLow);$('nLow').textContent=bn(lows.length);$('nItem').textContent=bn(D.s.length);
+ $('lowBar').classList.toggle('hide',!lows.length);
+ $('lowTxt').textContent=(LANG==='en'?lows.length+' medicines running low: ':bn(lows.length)+'টা ওষুধ শেষ হয়ে যাচ্ছে: ')+lows.slice(0,3).map(s=>s.n).join(', ')+(lows.length>3?' …':'');
+ $('t-stock').textContent=lows.length?L('স্টক')+' ('+bn(lows.length)+')':L('স্টক');
+ const q=$('sq').value.trim().toLowerCase();
+ const LS=D.s.filter(s=>(!lowOnly||isLow(s))&&(!q||s.n.toLowerCase().includes(q))).sort((a,b)=>(isLow(b)-isLow(a))||a.n.localeCompare(b.n));
+ $('stockList').innerHTML=LS.length?LS.map(s=>`<div class="item ${isLow(s)?'low':''}" data-id="${s.id}"><div class="nm">${esc(s.n)}${isLow(s)?'<span class="tag">'+L('কম')+'</span>':''}<small>${s.ps?pataTxt(s)+' · ':''}${L('সতর্ক সীমা')}: ${bn(s.m)} · <button class="x owner-only" data-del="1" style="min-height:28px;padding:0 4px">${L('মুছুন')}</button></small></div><div class="qty"><button data-d="-1" aria-label="${L('কমান')}">−</button><b>${bn(s.q)}</b><button data-d="1" aria-label="${L('বাড়ান')}">+</button></div></div>`).join(''):`<div class="empty">${D.s.length?L('কিছু পাওয়া যায়নি'):L('এখনো কোনো ওষুধ যোগ করা হয়নি')}</div>`;
+}
+$('stockList').onclick=e=>{const it=e.target.closest('.item');if(!it)return;const s=D.s.find(x=>x.id===it.dataset.id);const b=e.target.closest('button');if(!b||!s)return;
+ if(b.dataset.d){s.q=Math.max(0,s.q+ +b.dataset.d);putS(s);renderStock()}
+ else if(b.dataset.del){twoTap(b,()=>{D.s=D.s.filter(x=>x!==s);rm('stock/'+s.id);renderStock()},L('আবার চাপুন'))}};
+$('sq').oninput=renderStock;
+$('lowBar').onclick=()=>{tab('stock');lowOnly=true;$('onlyLow').textContent=L('সব দেখুন');renderStock()};
+$('onlyLow').onclick=e=>{lowOnly=!lowOnly;e.currentTarget.textContent=lowOnly?L('সব দেখুন'):L('শুধু কম স্টক');renderStock()};
+const num=v=>parseInt(String(v).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)))||0;
+$('addItem').onclick=()=>{const n=$('sName').value.trim();if(!n)return toast(L('ওষুধের নাম লিখুন'));const ns={id:uid(),n,q:num($('sQty').value),m:$('sMin').value?num($('sMin').value):10};if(num($('sPs').value)>0)ns.ps=num($('sPs').value);D.s.push(ns);putS(ns);$('sName').value=$('sQty').value=$('sMin').value=$('sPs').value='';renderStock();toast(L('যোগ হয়েছে'))};
+$('copyOrder').onclick=async()=>{const l=D.s.filter(isLow);if(!l.length)return toast(L('কোনো ওষুধ কম নেই'));const t=(S.shop||'')+' - '+L('অর্ডার লিস্ট')+' ('+today()+')\n'+l.map((s,i)=>`${i+1}. ${s.n} (${L('আছে')} ${s.q})`).join('\n');try{await navigator.clipboard.writeText(t);toast(L('কপি হয়েছে, WhatsApp-এ পেস্ট করুন'))}catch(e){$('bkIn').value=t;tab('backup');toast(L('কপি হয়নি, নিচের বক্স থেকে কপি করুন'))}};
+
+$('copyBk').onclick=async()=>{const t=JSON.stringify(D);try{await navigator.clipboard.writeText(t);toast(L('ব্যাকআপ কপি হয়েছে'))}catch(e){$('bkIn').value=t;toast(L('নিচের বক্স থেকে সব সিলেক্ট করে কপি করুন'))}};
+
+renderBaki();renderStock();
+setSync('শুধু এই ডিভাইসে সেভ হচ্ছে');
+
+
+/* --- shop info --- */
+function applyS(){$('shopName').textContent=S.shop||L('ফার্মাখাতা');document.title=(S.shop?S.shop+' · ':'')+L('ফার্মাখাতা');$('eShop').value=S.shop||'';$('eOwner').value=S.owner||'';$('ePhone').value=S.phone||'';
+ const own=ME&&ME.role==='owner';['eShop','eOwner','ePhone'].forEach(x=>$(x).disabled=!own);renderMe()}
+function renderMe(){if(!ME||!FB)return;const u=FB.auth.currentUser;$('meBox').innerHTML=`<b>${esc(ME.name||'')}</b><div style="color:var(--mute)">${esc(u?u.email:'')}</div><div>${L(ME.role==='owner'?'মালিক':'সেলসম্যান')} · ${esc(S.shop)}</div>`}
+$('saveInfo').onclick=()=>{const sh=$('eShop').value.trim();if(!sh)return toast(L('দোকানের নাম লিখুন'));
+ FB.updateDoc(FB.doc(fs,'shops/'+SID),{name:sh,ownerName:$('eOwner').value.trim(),phone:$('ePhone').value.trim()}).then(()=>toast(L('সেভ হয়েছে'))).catch(()=>toast(L('সেভ হয়নি')))};
+
+/* --- gate --- */
+const GS=['gLoad','gCfg','gLogin','gSignup','gReset','gShop'];
+const gShow=id=>{GS.forEach(x=>$(x).classList.toggle('hide',x!==id));$('gErr').textContent='';$('gate').classList.remove('hide')};
+const gErr=m=>{$('gErr').textContent=m};
+const AERR={'auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল','auth/wrong-password':'ইমেইল বা পাসওয়ার্ড ভুল','auth/user-not-found':'ইমেইল বা পাসওয়ার্ড ভুল','auth/invalid-email':'ইমেইল ঠিক নেই','auth/email-already-in-use':'এই ইমেইলে আগেই অ্যাকাউন্ট আছে, লগইন করুন','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর দিন','auth/network-request-failed':'ইন্টারনেট নেই, নেট চেক করুন','auth/too-many-requests':'অনেকবার চেষ্টা হয়েছে, একটু পরে আবার চেষ্টা করুন'};
+const aerr=e=>L(AERR[e&&e.code]||'কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন');
+const busy=(f,on)=>{const b=f.querySelector('button[type=submit]');if(b)b.disabled=on};
+$('toSignup').onclick=()=>gShow('gSignup');$('toLogin1').onclick=$('toLogin2').onclick=()=>gShow('gLogin');$('toReset').onclick=()=>{$('rsEmail').value=$('liEmail').value;gShow('gReset')};
+$('gLogin').onsubmit=async e=>{e.preventDefault();busy(e.target,1);try{await FB.signInWithEmailAndPassword(FB.auth,$('liEmail').value.trim(),$('liPass').value)}catch(err){gErr(aerr(err))}busy(e.target,0)};
+$('gSignup').onsubmit=async e=>{e.preventDefault();const n=$('suName').value.trim(),p=$('suPass').value;
+ if(!n)return gErr(L('আপনার নাম লিখুন'));if(p.length<6)return gErr(L('পাসওয়ার্ড কমপক্ষে ৬ অক্ষর দিন'));if(p!==$('suPass2').value)return gErr(L('দুইটা পাসওয়ার্ড মিলছে না'));
+ busy(e.target,1);try{const c=await FB.createUserWithEmailAndPassword(FB.auth,$('suEmail').value.trim(),p);await FB.updateProfile(c.user,{displayName:n});showShopChoice()}catch(err){gErr(aerr(err))}busy(e.target,0)};
+$('gReset').onsubmit=async e=>{e.preventDefault();busy(e.target,1);try{await FB.sendPasswordResetEmail(FB.auth,$('rsEmail').value.trim());gErr('');toast(L('ইমেইলে লিংক পাঠানো হয়েছে, ইনবক্স ও স্প্যাম দেখুন'));gShow('gLogin')}catch(err){gErr(aerr(err))}busy(e.target,0)};
+function showShopChoice(removed){const u=FB.auth.currentUser;$('gHello').textContent=L('স্বাগতম')+', '+(u&&(u.displayName||u.email)||'');$('gRemoved').classList.toggle('hide',!removed);gShow('gShop')}
+$('gOut').onclick=()=>logout();
+const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const mkc=()=>{const a=new Uint32Array(6);crypto.getRandomValues(a);return[...a].map(x=>CH[x%CH.length]).join('')};
+$('fCreate').onsubmit=async e=>{e.preventDefault();const n=$('gShopN').value.trim();if(!n)return gErr(L('দোকানের নাম লিখুন'));
+ const u=FB.auth.currentUser;busy(e.target,1);
+ try{const sref=FB.doc(FB.collection(fs,'shops'));const b=FB.writeBatch(fs);
+  b.set(sref,{name:n,ownerName:u.displayName||'',phone:$('gPhone').value.trim(),owner:u.uid,created:Date.now()});
+  b.set(FB.doc(fs,'shops/'+sref.id+'/members/'+u.uid),{role:'owner',name:u.displayName||u.email,email:u.email,joined:Date.now()});
+  b.set(FB.doc(fs,'users/'+u.uid),{shop:sref.id});
+  await b.commit();await enterShop(sref.id);toast(L('দোকান খোলা হয়েছে'))}catch(err){console.warn(err);gErr(L('দোকান খোলা যায়নি, নেট চেক করে আবার চেষ্টা করুন'))}busy(e.target,0)};
+$('fJoin').onsubmit=async e=>{e.preventDefault();const code=$('jCode').value.trim().toUpperCase();if(code.length!==6)return gErr(L('৬ অক্ষরের জয়েন কোড দিন'));
+ const u=FB.auth.currentUser;busy(e.target,1);
+ try{const iv=await FB.getDoc(FB.doc(fs,'invites/'+code));const d=iv.exists()?iv.data():null;
+  if(!d||d.used||d.exp<Date.now()){gErr(L('কোডটা ঠিক নেই বা মেয়াদ শেষ। মালিকের কাছ থেকে নতুন কোড নিন'));busy(e.target,0);return}
+  const b=FB.writeBatch(fs);
+  b.set(FB.doc(fs,'shops/'+d.shop+'/members/'+u.uid),{role:'staff',name:u.displayName||u.email,email:u.email,code,joined:Date.now()});
+  b.update(FB.doc(fs,'invites/'+code),{used:true,usedBy:u.uid});
+  b.set(FB.doc(fs,'users/'+u.uid),{shop:d.shop});
+  await b.commit();await enterShop(d.shop);toast(L('দোকানে যোগ দেওয়া হয়েছে'))}catch(err){console.warn(err);gErr(L('কোডটা ঠিক নেই বা মেয়াদ শেষ। মালিকের কাছ থেকে নতুন কোড নিন'))}busy(e.target,0)};
+
+/* --- staff management --- */
+let lastCode='';
+$('mkCode').onclick=async()=>{const code=mkc();try{await FB.setDoc(FB.doc(fs,'invites/'+code),{shop:SID,shopName:S.shop,by:FB.auth.currentUser.uid,exp:Date.now()+7*864e5,used:false});lastCode=code;$('codeTxt').textContent=code;$('codeBox').classList.remove('hide')}catch(e){toast(L('কোড বানানো যায়নি, নেট চেক করুন'))}};
+$('copyCode').onclick=async()=>{const t=(LANG==='en'?`Join ${S.shop} on PharmaKhata. Code: ${lastCode}\n${location.href.split('#')[0]}`:`ফার্মাখাতায় ${S.shop}-এ যোগ দিন। জয়েন কোড: ${lastCode}\n${location.href.split('#')[0]}`);try{await navigator.clipboard.writeText(t);toast(L('কপি হয়েছে'))}catch(e){toast(lastCode)}};
+let MEM=[];
+function renderMem(){$('memList').innerHTML=MEM.sort((a,b)=>(a.role==='owner'?-1:1)-(b.role==='owner'?-1:1)).map(m=>`<div class="item"><div class="nm">${esc(m.name)}<small>${esc(m.email)} · ${L(m.role==='owner'?'মালিক':'সেলসম্যান')}</small></div>${m.role==='owner'?'':`<button class="x" data-rm="${esc(m.id)}">${L('সরান')}</button>`}</div>`).join('')}
+$('memList').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;twoTap(b,()=>{FB.deleteDoc(FB.doc(fs,'shops/'+SID+'/members/'+b.dataset.rm)).then(()=>toast(L('সরানো হয়েছে'))).catch(()=>toast(L('সরানো যায়নি')))},L('নিশ্চিত?'))};
+
+/* --- import --- */
+$('impBk').onclick=e=>twoTap(e.currentTarget,async()=>{let x;try{x=JSON.parse($('bkIn').value)}catch(err){return toast(L('লেখাটা সঠিক ব্যাকআপ না'))}
+ if(!x||!Array.isArray(x.c)||!Array.isArray(x.s))return toast(L('লেখাটা সঠিক ব্যাকআপ না'));
+ let n=0;for(const c of x.c){if(c&&c.id&&!D.c.some(y=>y.id===c.id)){await FB.setDoc(dref('customers/'+c.id),c);n++}}
+ for(const s of x.s){if(s&&s.id&&!D.s.some(y=>y.id===s.id)){await FB.setDoc(dref('stock/'+s.id),s);n++}}
+ $('bkIn').value='';toast((LANG==='en'?n+' items added':bn(n)+'টি যোগ হয়েছে'))});
+
+/* --- logout --- */
+async function logout(){try{unsub.forEach(f=>f());await FB.signOut(FB.auth);await FB.terminate(fs);await FB.clearIndexedDbPersistence(fs)}catch(e){}try{['pk-sid'].forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
+$('logout').onclick=e=>twoTap(e.currentTarget,logout,L('নিশ্চিত? আবার চাপুন'));
+
+/* --- enter shop: live listeners --- */
+async function enterShop(sid){
+ unsub.forEach(f=>f());unsub=[];SID=sid;D={c:[],s:[]};cur=null;
+ const uid=FB.auth.currentUser.uid;
+ return new Promise(res=>{let first=true;
+  unsub.push(FB.onSnapshot(FB.doc(fs,'shops/'+sid+'/members/'+uid),sn=>{
+   if(!sn.exists()){if(!sn.metadata.fromCache){unsub.forEach(f=>f());unsub=[];SID=null;ME=null;showShopChoice(true)}res();return}
+   ME={...sn.data(),id:uid};document.body.classList.toggle('staff',ME.role!=='owner');applyS();
+   if(first){first=false;startData();$('gate').classList.add('hide');tab('baki');res()}
+  },()=>{showShopChoice(true);res()}));
+ })}
+function startData(){
+ unsub.push(FB.onSnapshot(FB.doc(fs,'shops/'+SID),sn=>{if(sn.exists()){const d=sn.data();S={shop:d.name||'',owner:d.ownerName||'',phone:d.phone||''};applyS()}}));
+ const st=sn=>{const m=sn.metadata;setSync(m.hasPendingWrites?'⏳ সেভ হচ্ছে…':m.fromCache?'⚠ অফলাইন, নেট এলে সিঙ্ক হবে':'✓ অনলাইনে সিঙ্ক চালু',m.fromCache&&!m.hasPendingWrites)};
+ unsub.push(FB.onSnapshot(FB.collection(fs,'shops/'+SID+'/customers'),{includeMetadataChanges:true},sn=>{D.c=sn.docs.map(d=>({...d.data(),id:d.id}));D.c.forEach(c=>c.tx=c.tx||[]);
+  if(cur){const cid=cur.id;cur=D.c.find(c=>c.id===cid)||null;cur?renderD():closeC()}renderBaki();if(!$('txAll').classList.contains('hide'))renderAll();st(sn)},()=>setSync('⚠ অনলাইন ডেটা পড়া যায়নি',1)));
+ unsub.push(FB.onSnapshot(FB.collection(fs,'shops/'+SID+'/stock'),{includeMetadataChanges:true},sn=>{D.s=sn.docs.map(d=>({...d.data(),id:d.id}));renderStock();st(sn)},()=>setSync('⚠ অনলাইন ডেটা পড়া যায়নি',1)));
+ if(ME.role==='owner')unsub.push(FB.onSnapshot(FB.collection(fs,'shops/'+SID+'/members'),sn=>{MEM=sn.docs.map(d=>({...d.data(),id:d.id}));renderMem()}));
+}
+
+/* --- boot --- */
+function setLang(l){LANG=l;try{localStorage.setItem('pk-lang',l)}catch(e){}document.documentElement.lang=l;
+ document.querySelectorAll('.langBtn').forEach(b=>b.textContent=l==='en'?'বাংলা':'English');
+ trEl(document.body);$('onlyLow').textContent=L(lowOnly?'সব দেখুন':'শুধু কম স্টক');
+ renderBaki();renderStock();if(cur)renderD();if(!$('txAll').classList.contains('hide'))renderAll();applyS();renderMem();setSync(SY[0],SY[1])}
+document.querySelectorAll('.langBtn').forEach(b=>b.onclick=()=>setLang(LANG==='en'?'bn':'en'));
+setLang(LANG);
+renderBaki();renderStock();gShow('gLoad');
+(async()=>{
+ const cfg=window.FIREBASE_CONFIG||{};if(!cfg.apiKey||/PASTE/.test(cfg.apiKey)){gShow('gCfg');return}
+ const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/firebase-';
+ try{
+  const [A,U,F]=await Promise.all([import(B+'app.js'),import(B+'auth.js'),import(B+'firestore.js')]);
+  const app=A.initializeApp(cfg);
+  let f;try{f=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){f=F.getFirestore(app)}
+  fs=f;FB={...U,...F,auth:U.getAuth(app)};
+ }catch(e){console.warn(e);$('gLoad').textContent=L('লোড হয়নি। ইন্টারনেট চালু করে আবার খুলুন');return}
+ FB.onAuthStateChanged(FB.auth,async u=>{
+  if(!u){gShow('gLogin');return}
+  if(SID)return;
+  gShow('gLoad');
+  try{const us=await FB.getDoc(FB.doc(fs,'users/'+u.uid));const sid=us.exists()&&us.data().shop;
+   if(sid)await enterShop(sid);else showShopChoice(false)}catch(e){console.warn(e);showShopChoice(false)}
+ });
+})();
+}
+</script>
+</body>
+</html>
